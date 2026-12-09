@@ -4,6 +4,7 @@ const SIG_KEYS=['x','y','w','h','txt','val','pic','pic2','bco','bco2','pco','pco
 function visSig(){   // only the state that affects the picture: do not redraw if nothing visible changed
   const cur=nx.cur();if(!cur)return '';
   const S=nx.S()[cur];let s=cur+'|'+pressed+'|'+LANG+'|';
+  const dr=S['@draw'];s+='d'+(dr?dr.length+':'+(dr.length?JSON.stringify(dr[dr.length-1]):''):'0')+'|';   // drawing commands change the picture too
   for(const k in S){const o=S[k];if(o.w===undefined&&k!=='@page')continue;
     s+=k+':';for(const f of SIG_KEYS)if(o[f]!==undefined)s+=o[f]+',';
     if(o['@wave'])s+='w'+o['@wave'].map(a=>a.length+':'+(a[0]||0)+':'+(a[a.length-1]||0)).join('/');s+=';';}
@@ -67,6 +68,27 @@ function render(){
     const sp2=el.querySelector('span');
     if(sp2&&!o.isbr){let f=parseFloat(el.style.fontSize);while(f>7&&sp2.offsetWidth>o.w-2){f-=1;el.style.fontSize=f+'px';}}
   });
+  paintDraw(scr,S[cur]['@draw']);
+}
+// the MCU can draw on the page itself (fill / line / draw / cir / cirs / xstr / cls): painted on a canvas above the components
+function paintDraw(scr,ops){
+  if(!ops||!ops.length)return;
+  const W=DATA.screen.w,H=DATA.screen.h,cv=document.createElement('canvas');
+  cv.width=W;cv.height=H;cv.className='drawlayer';cv.style.cssText='position:absolute;left:0;top:0;pointer-events:none';
+  const g=cv.getContext('2d');g.textBaseline='middle';
+  ops.forEach(o=>{
+    if(o.k==='fill'){g.fillStyle=rgb(o.c);g.fillRect(o.x,o.y,o.w,o.h);}
+    else if(o.k==='line'){g.strokeStyle=rgb(o.c);g.lineWidth=1;g.beginPath();g.moveTo(o.x1+.5,o.y1+.5);g.lineTo(o.x2+.5,o.y2+.5);g.stroke();}
+    else if(o.k==='rect'){g.strokeStyle=rgb(o.c);g.lineWidth=1;g.strokeRect(o.x1+.5,o.y1+.5,o.x2-o.x1,o.y2-o.y1);}
+    else if(o.k==='cir'||o.k==='cirs'){g.beginPath();g.arc(o.x+.5,o.y+.5,o.r,0,6.2832);if(o.k==='cirs'){g.fillStyle=rgb(o.c);g.fill();}else{g.strokeStyle=rgb(o.c);g.stroke();}}
+    else if(o.k==='xstr'){
+      if(o.sta===1){g.fillStyle=rgb(o.bc);g.fillRect(o.x,o.y,o.w,o.h);}
+      const px=fontPx({font:o.font,h:o.h},o.txt);g.font=px+'px system-ui,sans-serif';g.fillStyle=rgb(o.fc);
+      const tw=g.measureText(o.txt).width,x=o.xc===0?o.x+2:o.xc===2?o.x+o.w-tw-2:o.x+(o.w-tw)/2,y=o.yc===0?o.y+px/2:o.yc===2?o.y+o.h-px/2:o.y+o.h/2;
+      g.fillText(o.txt,x,y);
+    }
+  });
+  scr.appendChild(cv);
 }
 const scr=$('screen');
 scr.addEventListener('mousedown',e=>{

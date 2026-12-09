@@ -20,7 +20,8 @@ def test_classify():
     assert cov_a.classify("if(a.val==1)") == ("supported", "if")
     assert cov_a.classify("t0.txt=\"x\"") == ("supported", "assign")
     assert cov_a.classify("delay 100")[0] == "ignored"
-    assert cov_a.classify("cls 0")[0] == "unknown"
+    assert cov_a.classify("fill 0,0,10,10,RED") == ("supported", "fill")
+    assert cov_a.classify("gmov 0,0,0,0,0,0")[0] == "unknown"
 
 
 def test_support_tables_match_core():

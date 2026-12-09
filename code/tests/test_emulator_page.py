@@ -318,3 +318,44 @@ console.log(JSON.stringify({unknownAfterPlay:core.stats.unknown.length}));
     assert r.returncode == 0, r.stderr
     first, second = [json.loads(x) for x in r.stdout.strip().splitlines()[-2:]]
     assert first["dp"] == first["expected"] and second["unknownAfterPlay"] == first["unknown"]
+
+
+@needs_node
+def test_drawing_commands_are_recorded_per_page_and_cleared_on_reload(project, tmp_path):
+    gen(project, tmp_path)
+    js = """
+const fs=require('fs');const DATA=new Function(fs.readFileSync('data.js','utf8')+';return DATA;')();
+const {createCore}=require('./nextion_core.js');
+const core=createCore(DATA,{log(){},render(){},changed(){}});
+core.boot(DATA.start);core.goto(DATA.pages[1].name);core.flush();
+core.applyStep({cmd:['fill 0,50,480,176,BLACK','line 44,96,44,176,WHITE','fill 46,120,20,56,GREEN','xstr 4,50,240,22,0,WHITE,BLACK,0,1,1,"Count"','cirs 10,10,4,RED','draw 1,1,20,20,YELLOW','vis 99999,0']});
+const ops=core.S()[core.cur()]['@draw'];
+const first=ops.map(o=>o.k).join(',');
+const green=ops[2].c, white=ops[1].c;
+core.goto(DATA.pages[2].name);core.flush();core.goto(DATA.pages[1].name);core.flush();
+console.log(JSON.stringify({first,green,white,after:core.S()[core.cur()]['@draw'].length,txt:ops[3].txt,unknown:core.stats.unknown.length}));
+"""
+    r = subprocess.run(["node", "-e", js], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out == {"first": "fill,line,fill,xstr,cirs,rect", "green": 2016, "white": 65535, "after": 0, "txt": "Count", "unknown": 0}
+
+
+def test_drawing_commands_are_painted_in_headless_chrome(project, tmp_path):
+    """End to end: fill/line/xstr from the MCU end up as pixels on the display (this is how the controller draws its histograms)."""
+    chrome = next((shutil.which(c) for c in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser") if shutil.which(c)), None)
+    if not chrome:
+        pytest.skip("no Chrome/Chromium")
+    gen(project, tmp_path)
+    page = tmp_path / "index.html"
+    page.write_text(page.read_text(encoding="utf-8").replace("</body>", """<script>addEventListener('load',()=>setTimeout(()=>{
+      for(let i=1;i<10000;i++)clearInterval(i);
+      nx.goto('pageMenu');nx.flush();nx.applyStep({cmd:['fill 0,0,60,60,GREEN','line 100,100,160,100,RED','xstr 200,100,120,30,0,WHITE,BLACK,1,1,1,"Hello"']});nx.flush();render();
+      const g=document.querySelector('.drawlayer').getContext('2d'),px=(x,y)=>Array.from(g.getImageData(x,y,1,1).data).slice(0,3);
+      const text=g.getImageData(200,100,120,30).data;let white=0;for(let i=0;i<text.length;i+=4)if(text[i]>200&&text[i+1]>200&&text[i+2]>200)white++;
+      document.title='PIX '+JSON.stringify({green:px(5,5),red:px(120,100),textPixels:white>20});},800));</script></body>""", 1), encoding="utf-8")
+    r = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--virtual-time-budget=20000", "--dump-dom", page.as_uri()],
+                       capture_output=True, text=True, timeout=90)
+    m = re.search(r"<title>PIX ([^<]*)", r.stdout)
+    assert m, re.search(r"<title>([^<]*)", r.stdout)
+    assert json.loads(m.group(1).replace("&quot;", '"')) == {"green": [0, 255, 0], "red": [255, 0, 0], "textPixels": True}

@@ -171,6 +171,7 @@ function createCore(DATA, host) {
     else cmd(n.s);
   }
   function splitArgs(s) { const a = []; let d = 0, q = false, c = ""; for (const ch of s) { if (ch == '"') q = !q; if (!q) { if (ch == "(" || ch == "[") d++; if (ch == ")" || ch == "]") d--; if (ch == "," && d == 0) { a.push(c.trim()); c = ""; continue; } } c += ch; } if (c.trim() || a.length) a.push(c.trim()); return a; }
+  const COLORS = { BLACK: 0, BLUE: 31, BROWN: 48192, GREEN: 2016, YELLOW: 65504, RED: 63488, GRAY: 33840, WHITE: 65535 };   // Nextion colour names
   function cmd(s) {
     s = s.trim(); if (!s || s == "{" || s == "}") return;
     let m;
@@ -187,7 +188,19 @@ function createCore(DATA, host) {
     if ((m = /^prints\s+(.+)$/.exec(s))) { stat("prints"); const a = splitArgs(m[1]); let v = ev(a[0]); const n = num(ev(a[1] || "0")); if (typeof v == "string" && n > 0) v = v.slice(0, n); log("TX: " + v, "o"); return; }
     if ((m = /^print\s+(.+)$/.exec(s))) { stat("print"); log("TX: " + ev(m[1]), "o"); return; }
     if ((m = /^click\s+(.+)$/.exec(s))) { stat("click"); const a = splitArgs(m[1]); if (S[cur][a[0]]) { fireNoFlush(a[0], "down"); fireNoFlush(a[0], "up"); } return; }
-    if ((m = /^vis\s+(.+)$/.exec(s))) { stat("vis"); const a = splitArgs(m[1]); const o = S[cur][a[0]]; if (o) o["@hidden"] = !num(ev(a[1])); return; }
+    if ((m = /^vis\s+(.+)$/.exec(s))) { stat("vis"); const a = splitArgs(m[1]);
+      let o = S[cur][a[0]]; if (!o && /^\d+$/.test(a[0].trim())) { const c = pages[byName[cur]].comps.find(c => c.id == +a[0]); o = c && S[cur][c.objname]; }   // by name or by component id
+      if (o) o["@hidden"] = !num(ev(a[1])); return; }
+    if ((m = /^(fill|line|draw|cir|cirs|cls|xstr)\s+(.+)$/.exec(s))) {     // drawing commands: stored per page, painted by the display layer
+      stat(m[1]); const a = splitArgs(m[2]), n = i => num(ev(a[i] || "0")), col = i => { const t = String(a[i] || "").trim().toUpperCase(); return t in COLORS ? COLORS[t] : n(i); };
+      const d = S[cur]["@draw"] = S[cur]["@draw"] || [];
+      if (m[1] == "fill") d.push({ k: "fill", x: n(0), y: n(1), w: n(2), h: n(3), c: col(4) });
+      else if (m[1] == "line") d.push({ k: "line", x1: n(0), y1: n(1), x2: n(2), y2: n(3), c: col(4) });
+      else if (m[1] == "draw") d.push({ k: "rect", x1: n(0), y1: n(1), x2: n(2), y2: n(3), c: col(4) });
+      else if (m[1] == "cir" || m[1] == "cirs") d.push({ k: m[1] == "cir" ? "cir" : "cirs", x: n(0), y: n(1), r: n(2), c: col(3) });
+      else if (m[1] == "cls") { d.length = 0; d.push({ k: "fill", x: 0, y: 0, w: DATA.screen.w, h: DATA.screen.h, c: col(0) }); }
+      else d.push({ k: "xstr", x: n(0), y: n(1), w: n(2), h: n(3), font: n(4), fc: col(5), bc: col(6), xc: n(7), yc: n(8), sta: n(9), txt: String(ev(a[10] || '""')) });
+      acc.draw = true; return; }
     if ((m = /^add\s+(.+)$/.exec(s))) { stat("add"); const a = splitArgs(m[1]); const o = S[cur][a[0]]; if (o) { o["@wave"] = o["@wave"] || [[], [], [], []]; (o["@wave"][num(ev(a[1]))] || []).push(num(ev(a[2]))); } return; }
     if ((m = /^cle\s+(.+)$/.exec(s))) { stat("cle"); const a = splitArgs(m[1]); const o = S[cur][a[0]]; if (o && o["@wave"]) { const ch = num(ev(a[1] || "255")); if (ch === 255) o["@wave"] = [[], [], [], []]; else o["@wave"][ch] = []; } return; }
     if ((m = /^(delay|tsw|ref|get|rest|sleep|thsp|thup|bkcmd|doevents|addt|play)\b/.exec(s))) { stat("ignored:" + m[1]); return; }
@@ -234,6 +247,7 @@ function createCore(DATA, host) {
     cur = name; stats.visited[name] = (stats.visited[name] || 0) + 1; const pg = pages[byName[name]];
     pg.comps.forEach(c => { if (c.vscope != 1) S[name][c.objname] = clone(c); });
     S[name]["@page"] = clone(pg.page);
+    S[name]["@draw"] = [];                       // drawing commands (fill/line/xstr...) sent by the MCU live until the page is reloaded
     acc = {};
     fireNoFlush("@page", "load");
     if (queue) return;
