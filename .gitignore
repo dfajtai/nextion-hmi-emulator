@@ -15,3 +15,6 @@ dist/
 # HMI files dropped next to generate.sh/.bat
 /*.HMI
 /*.hmi
+
+# the separate bioscale project (HMI, emulator, user manual) built with this tool: local only
+/bioscale/

@@ -137,3 +137,8 @@ def test_example_picker_has_generic_fallbacks():
     p.pages = []
     assert pick_examples(p, {"start": "p1", "variables": []}) == {
         "page": "p1", "other_page": "p1", "ref": "p1.component.val", "btn": "button", "wave": None}
+
+
+def test_play_is_accepted_without_effect():
+    from nextion_parser.analysis import coverage as c
+    assert "play" in c.IGNORED_CMDS and c.classify("play 0,0,0") == ("ignored", "play")

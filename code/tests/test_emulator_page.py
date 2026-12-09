@@ -297,3 +297,24 @@ def test_screenshot_renders_a_png_in_headless_chrome(project, tmp_path):
     assert png[:8] == b"\x89PNG\r\n\x1a\n"
     w, h = struct.unpack(">II", png[16:24])
     assert (w, h) == (project.width, project.height)                  # native display resolution
+
+
+@needs_node
+def test_dp_is_the_current_page_id_and_play_is_ignored(project, tmp_path):
+    """`dp` (system variable: id of the current page) and `play` (audio) occur in newer HMIs; the core must accept both."""
+    gen(project, tmp_path)
+    js = """
+const fs=require('fs');const DATA=new Function(fs.readFileSync('data.js','utf8')+';return DATA;')();
+const {createCore}=require('./nextion_core.js');
+const core=createCore(DATA,{log(){},render(){},changed(){}});
+core.boot(DATA.start);core.goto(DATA.pages[1].name);core.flush();
+const idx=DATA.pages[1].index;
+core.applyStep({cmd:["pageMenu.x.val=0"]});
+console.log(JSON.stringify({dp:core.getRef("dp"),expected:idx,unknown:core.stats.unknown.length}));
+core.applyStep({cmd:"play 0,0,0"});
+console.log(JSON.stringify({unknownAfterPlay:core.stats.unknown.length}));
+"""
+    r = subprocess.run(["node", "-e", js], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    first, second = [json.loads(x) for x in r.stdout.strip().splitlines()[-2:]]
+    assert first["dp"] == first["expected"] and second["unknownAfterPlay"] == first["unknown"]

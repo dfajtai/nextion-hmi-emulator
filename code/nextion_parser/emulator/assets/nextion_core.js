@@ -61,7 +61,8 @@ function createCore(DATA, host) {
     }
     return findObj(r.parts);
   }
-  function getRef(s) { const r = parseRef(s); if (!r) return undefined; const t = resolve(r); if (!t) return undefined; const v = t[0][t[1]]; return v === undefined && t[0] === G ? 0 : v; }
+  function getRef(s) { if (s.trim() === "dp") return pages[byName[cur]].index;   // system variable: id of the current page
+    const r = parseRef(s); if (!r) return undefined; const t = resolve(r); if (!t) return undefined; const v = t[0][t[1]]; return v === undefined && t[0] === G ? 0 : v; }
   function refError(s) { stats.refErrors.push({ where, ref: s }); log(tr("unknownTarget", { ref: s }), "e"); }
   function setRef(s, v) {
     const r = parseRef(s); if (!r) return false; const t = resolve(r);
@@ -189,7 +190,7 @@ function createCore(DATA, host) {
     if ((m = /^vis\s+(.+)$/.exec(s))) { stat("vis"); const a = splitArgs(m[1]); const o = S[cur][a[0]]; if (o) o["@hidden"] = !num(ev(a[1])); return; }
     if ((m = /^add\s+(.+)$/.exec(s))) { stat("add"); const a = splitArgs(m[1]); const o = S[cur][a[0]]; if (o) { o["@wave"] = o["@wave"] || [[], [], [], []]; (o["@wave"][num(ev(a[1]))] || []).push(num(ev(a[2]))); } return; }
     if ((m = /^cle\s+(.+)$/.exec(s))) { stat("cle"); const a = splitArgs(m[1]); const o = S[cur][a[0]]; if (o && o["@wave"]) { const ch = num(ev(a[1] || "255")); if (ch === 255) o["@wave"] = [[], [], [], []]; else o["@wave"][ch] = []; } return; }
-    if ((m = /^(delay|tsw|ref|get|rest|sleep|thsp|thup|bkcmd|doevents|addt)\b/.exec(s))) { stat("ignored:" + m[1]); return; }
+    if ((m = /^(delay|tsw|ref|get|rest|sleep|thsp|thup|bkcmd|doevents|addt|play)\b/.exec(s))) { stat("ignored:" + m[1]); return; }
     if ((m = /^(.+?)(\+\+|--)$/.exec(s))) { stat("incdec"); setRef(m[1], num(getRef(m[1]) || 0) + (m[2] == "++" ? 1 : -1)); return; }
     if ((m = /^([A-Za-z_][\w\[\]\.]*?)\s*(\+=|-=|\*=|\/=|=)\s*(.+)$/.exec(s))) {
       stat("assign");

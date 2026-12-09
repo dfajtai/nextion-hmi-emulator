@@ -49,7 +49,7 @@ USED_ATTRS = {
 # commands handled by the interpreter
 SUPPORTED_CMDS = {"page", "int", "covx", "cov", "substr", "btlen", "strlen", "wepo", "repo",
                   "printh", "prints", "print", "click", "vis", "add", "cle"}
-IGNORED_CMDS = {"delay", "tsw", "ref", "get", "rest", "sleep", "thsp", "thup", "bkcmd", "doevents", "addt"}
+IGNORED_CMDS = {"delay", "tsw", "ref", "get", "rest", "sleep", "thsp", "thup", "bkcmd", "doevents", "addt", "play"}
 _CMD = re.compile(r"^([A-Za-z_]+)\b")
 _STRUCT_ATTRS = {"aph", "movex", "movey", "endx", "endy", "effect", "first", "time", "lockobj", "groupid0", "groupid1",
                  "drag", "sendkey", "up", "down", "left", "right"}

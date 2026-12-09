@@ -21,7 +21,7 @@ Component types (type id in brackets). "In the sample" = present in the verified
 | Any other type | **not supported**: not drawn, reported as "unsupported" in the coverage report | – |
 
 Code commands: `page`, `int`, `cov`, `covx`, `substr`, `btlen`, `strlen`, `wepo`, `repo`, `add`, `cle`, `click`, `vis`, `print`, `prints`,
-`printh` are interpreted; `addt`, `bkcmd`, `delay`, `doevents`, `get`, `ref`, `rest`, `sleep`, `thsp`, `thup`, `tsw` are accepted and
+`printh` are interpreted; `addt`, `bkcmd`, `delay`, `doevents`, `get`, `play`, `ref`, `rest`, `sleep`, `thsp`, `thup`, `tsw` are accepted and
 ignored; everything else is reported as unknown. The serial (MCU) side is
 only simulated by scenarios.
 
